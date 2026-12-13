@@ -59,7 +59,7 @@
 # next to the binaries, so the tree is fully self-contained, works at
 # any mount path, and only requires the consuming image to provide a
 # compatible glibc — which matches the Archiverr image
-# (node:20-trixie-slim, same Debian trixie base). The tree also carries
+# (node:24-trixie-slim, same Debian trixie base). The tree also carries
 # a VERSION provenance file (version line, source commit, revision).
 #
 # GPL COMPLIANCE: ffmpeg and libx264 are GPL. If this image is
@@ -98,7 +98,7 @@ ARG NVCODEC_REF=c69278340ab1d5559c7d7bf0edf615dc33ddbba7
 ARG VA_DRIVERS=intel
 
 # ──────────────────────────────────────────────────────────────
-# Stage 1: build FFmpeg (glibc matches node:20-trixie-slim)
+# Stage 1: build FFmpeg (glibc matches node:24-trixie-slim)
 # ──────────────────────────────────────────────────────────────
 FROM debian:trixie-slim AS build
 
@@ -234,7 +234,7 @@ RUN set -e; \
 # and unsand features were compiled in — the build fails if any is
 # missing.
 # glibc-family libs are excluded — they must come from the consuming
-# container (node:20-trixie-slim ships a matching trixie glibc).
+# container (node:24-trixie-slim ships a matching trixie glibc).
 # patchelf sets RPATH=$ORIGIN/lib so the binaries find the staged libs
 # at any mount path without LD_LIBRARY_PATH. --force-rpath emits
 # old-style DT_RPATH (not DT_RUNPATH): DT_RPATH applies to the whole
@@ -399,9 +399,11 @@ RUN set -e; \
 # ──────────────────────────────────────────────────────────────
 # Stage 2: verify against the REAL consumer base image
 # ──────────────────────────────────────────────────────────────
-# node:20-trixie-slim is exactly what the Archiverr prod image runs on.
-# If the tree resolves, encodes and decodes here, it works in production.
-FROM node:20-trixie-slim AS verify
+# node:24-trixie-slim is exactly what the Archiverr prod image runs on
+# (the runtime stage of Archiverr's Dockerfile.prod; keep the two in step
+# when Archiverr moves Node majors). If the tree resolves, encodes and
+# decodes here, it works in production.
+FROM node:24-trixie-slim AS verify
 
 COPY --from=build /tree /tree
 # Same clips Archiverr's hardware probes decode (hevcProbeClip.ts): the

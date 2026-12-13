@@ -95,7 +95,7 @@ which needs only clang and the MIT headers.
 The binaries are dynamically linked with `RPATH=$ORIGIN/lib` (old-style
 `DT_RPATH`, so it covers transitive deps); every non-glibc `.so` is staged into
 `lib/` beside them. Only glibc comes from the consuming image — the build
-verifies the tree inside `node:20-trixie-slim` (the Archiverr base) as a
+verifies the tree inside `node:24-trixie-slim` (the Archiverr base) as a
 dedicated stage, including a real libx264/aac encode and a decode of the bundled HEVC clip
 (`test/probe.hevc`, the same clip Archiverr's hardware probe uses).
 The Pi decode path is verified on real hardware before each release
