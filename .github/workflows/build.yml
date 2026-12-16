@@ -1,7 +1,7 @@
 name: build
 
 # Native amd64 build of the image. The build-stage hardware assertions and the
-# verify stage (runs the tree inside node:20-trixie-slim) are the test. Both
+# verify stage (runs the tree inside node:24-trixie-slim) are the test. Both
 # driver variants are built so a VA_DRIVERS value can never rot unnoticed.
 on:
   push:
@@ -27,6 +27,24 @@ jobs:
           docker run --rm archiverr-ffmpeg:ci cat /tree/VERSION /tree/DRIVERS
           docker run --rm archiverr-ffmpeg:ci sh -c 'ls -la /tree/lib/dri /tree/lib/libmfx-gen.so.* 2>/dev/null; du -sh /tree'
           docker image ls archiverr-ffmpeg:ci --format '{{.Size}}'
+      # MAINTENANCE.md, "Host glibc constraint": the owner host (Ubuntu 24.04,
+      # glibc 2.39) runs this tree directly, so every build reports the
+      # highest GLIBC_x.y the tree imports. Report only: a newer value is a
+      # warning on the run, and the release checklist decides what to do.
+      - name: Report highest GLIBC symbol version the tree imports
+        run: |
+          docker create --name glibc archiverr-ffmpeg:ci
+          docker cp glibc:/tree ./tree-root
+          docker rm glibc
+          highest=$(cd tree-root && for f in ffmpeg ffprobe lib/*.so*; do objdump -T "$f" 2>/dev/null | grep -oE 'GLIBC_[0-9.]+' || true; done | sort -uV | tail -1)
+          echo "Highest imported glibc symbol version: ${highest:-none found}"
+          echo "Highest imported glibc symbol version (VA_DRIVERS=${{ matrix.va_drivers }}): \`${highest:-none found}\`" >> "$GITHUB_STEP_SUMMARY"
+          [ -n "$highest" ] || { echo "::error::no GLIBC symbol versions found in the tree"; exit 1; }
+          newest=$(printf '%s\n' "$highest" GLIBC_2.39 | sort -V | tail -1)
+          if [ "$newest" != "GLIBC_2.39" ]; then
+            echo "::warning::The tree imports $highest, newer than Ubuntu 24.04's glibc 2.39 (owner host). See MAINTENANCE.md, Host glibc constraint."
+          fi
+          rm -rf tree-root
       # Vulnerability scan of what the tree really ships (the Debian libraries
       # in lib/ and FFmpeg, described by /sbom), not the Alpine staging layer.
       # Run on the intel,amd build: that is the variant publish.yml ships.

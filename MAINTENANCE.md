@@ -12,7 +12,7 @@ is the runbook.
 | Pinned commit | see `ARG FFMPEG_REF` | Dockerfile |
 | Version string | `7.1.5-Archiverr` | `ARG FFMPEG_VERSION`, `--extra-version` |
 | NVIDIA headers | `FFmpeg/nv-codec-headers` commit `ARG NVCODEC_REF` (= tag `ARG NVCODEC_TAG`) | Dockerfile |
-| Build base | `debian:trixie-slim` (must match Archiverr's `node:20-trixie-slim` glibc) | Dockerfile |
+| Build base | `debian:trixie-slim` (must match Archiverr's `node:24-trixie-slim` glibc) | Dockerfile |
 | Image tag | `vX.Y.Z` = git tag = compose `FFMPEG_PROVIDER_TAG` / `#tag` build context = `ghcr.io/zelltron/archiverr-ffmpeg:vX.Y.Z` | media-archivist compose files, `publish.yml` |
 
 ## Patches we carry
@@ -148,7 +148,8 @@ not change the overall brightness.
   on amd64 and passes CI
   (https://github.com/Zelltron/archiverr-ffmpeg/actions/runs/36493213294):
   every build-stage assertion (including `hevc_qsv`) and the verify stage
-  in `node:20-trixie-slim` pass. amd64 is therefore **CI-verified but not
+  in `node:20-trixie-slim` (the Archiverr base at the time; `node:24-trixie-slim`
+  since AW-60) pass. amd64 is therefore **CI-verified but not
   runtime-verified**: no x86 host with a GPU has run the tree, and VAAPI /
   QSV / NVIDIA need runtimes no image ships. **v2.0.1 is the first tag that
   contains the nasm fix**; the Archiverr compose files default to it. Keep
@@ -167,11 +168,13 @@ binary or library in the staged tree imports. Check this on every bump:
 for f in ffmpeg ffprobe lib/*.so*; do objdump -T "$f" | grep -oE 'GLIBC_[0-9.]+'; done | sort -uV | tail -1
 ```
 
-and compare it against `ldd --version` on the host. v2.0.0 imports up to
+CI prints the same figure for each build (step "Report highest GLIBC symbol
+version the tree imports" in `build.yml`, also in the run summary) and warns
+when it is newer than 2.39. Compare it against `ldd --version` on the host. v2.0.0 imports up to
 `GLIBC_2.39`, and Ubuntu 24.04 ships `2.39` — it works, but with no margin.
 A future trixie point release could raise the highest imported symbol past
 what Ubuntu 24.04 ships, which breaks the host-run binaries (not the
-Archiverr container, which stays on `node:20-trixie-slim`) until the host
+Archiverr container, which stays on `node:24-trixie-slim`) until the host
 OS is upgraded. Re-run this check before promoting any new tag.
 
 Consumer images must be trixie-based (glibc 2.41) or newer; bookworm cannot
