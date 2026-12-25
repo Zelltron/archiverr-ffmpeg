@@ -1,5 +1,46 @@
 # Changelog
 
+## Unreleased
+
+Minor: Intel's full VA driver in the amd64 tree (AW-424). Same FFmpeg source,
+patches, configure flags and decode paths, and nothing changes on arm64, so
+no new Pi real-hardware figure is needed.
+
+- `VA_DRIVERS=intel` stages Intel's full iHD build, Debian's
+  `intel-media-va-driver-non-free`, in place of `intel-media-va-driver`. The
+  two are one source at one version (25.2.3 today); Debian's default build
+  leaves out the video-processing and encode kernels that Intel publishes
+  only as compiled binaries.
+- Why: the first run on real Intel hardware (N100, 2026-12-25, v2.7.0 under
+  Archiverr 1.18.105) played a 4K HDR10 title with sound and a black picture.
+  `tonemap_vaapi` returned black frames while ffmpeg exited 0, and Archiverr's
+  `h264_qsv` probe failed. The same ffmpeg command with the full driver
+  swapped in gave a normal picture, and the Quick Sync probe passed.
+- Licence: the whole package, kernels included, is MIT (Expat), with
+  BSD-3-Clause for a bundled test library. Its copyright file is staged as
+  `LICENSES/intel-media-va-driver-non-free.copyright`, and the build fails
+  without it. Debian files the package under non-free only because the
+  kernels come without source. FFmpeg is built and linked as before, with no
+  `--enable-nonfree`.
+- Debian's non-free component is turned on in the driver step only, after
+  FFmpeg is compiled. An apt pin lets that one package through, and the build
+  fails if any other package from non-free or contrib is installed, or if the
+  staged iHD is not the full build.
+- `mirror-sources.sh` collects `intel-media-driver-non-free` in place of
+  `intel-media-driver`.
+- About 23 MB more on amd64 (iHD grows from 18 MB to 41 MB). `DRIVERS` now
+  names `intel-media-va-driver-non-free`, which Archiverr prints at boot.
+- Not run on Intel hardware as a built tree yet: the N100 result above came
+  from swapping the driver into v2.7.0 by hand. Intel's own feature table
+  lists HDR10 tone mapping from Ice Lake and Tiger Lake on (Alder Lake-N
+  included) and not on Broadwell, Skylake, Apollo/Gemini Lake, the Kaby,
+  Coffee and Comet Lake family or Elkhart/Jasper Lake, full build or not, so
+  Archiverr still needs its own check of the tone-mapped picture (Archiverr
+  PR 845).
+- Archiverr's `docker-compose.yml`, `docker-compose.customer.yml` and
+  `docker-compose.truenas.yml` need the new tag once it is released, and
+  THIRD_PARTY_NOTICES section D needs the new package name.
+
 ## v2.7.0 — 2026-11-24
 
 Minor: one new patch, same FFmpeg source, configure

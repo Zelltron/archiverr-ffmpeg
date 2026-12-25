@@ -25,7 +25,9 @@
 #                              (HEVC decode only; see below)
 #       VAAPI                  Intel/AMD decode + H.264 encode, and the
 #                              scale_vaapi / tonemap_vaapi filters that
-#                              keep frames on the GPU in between
+#                              keep frames on the GPU in between. On amd64
+#                              the Intel VA driver staged beside FFmpeg is
+#                              Intel's full build (see VA_DRIVERS below)
 #       QSV (libvpl)           Intel Quick Sync, amd64 builds only
 #       NVDEC / NVENC / cuvid  NVIDIA, via the MIT nv-codec-headers
 #                              (driver libraries dlopen'ed at runtime)
@@ -93,8 +95,17 @@ ARG NVCODEC_REF=c69278340ab1d5559c7d7bf0edf615dc33ddbba7
 # VA-API / QSV runtime drivers staged into the tree (amd64 only; libva and
 # libvpl dlopen them, Archiverr points LIBVA_DRIVERS_PATH / ONEVPL_SEARCH_PATH
 # at lib/dri). Values: "intel" (iHD + legacy i965 + oneVPL GPU runtime, about
-# 30 MB, all MIT), "intel,amd" (adds Mesa radeonsi, which drags in LLVM: about
+# 50 MB, all MIT), "intel,amd" (adds Mesa radeonsi, which drags in LLVM: about
 # 135 MB more), "none". arm64 builds stage nothing whatever the value.
+#
+# iHD is Intel's full build, Debian's intel-media-va-driver-non-free (AW-424).
+# Debian's other build of the same source, intel-media-va-driver, leaves out
+# the video-processing and encode kernels Intel publishes only as compiled
+# binaries. Without them tonemap_vaapi returns black frames while ffmpeg
+# exits 0, and h264_qsv fails Archiverr's encoder probe (seen on an N100).
+# The whole package, kernels included, is MIT (Expat): free to redistribute
+# and to sell, notice staged in LICENSES/. Debian files it under non-free
+# only because those kernels cannot be rebuilt from source.
 ARG VA_DRIVERS=intel
 
 # ──────────────────────────────────────────────────────────────
@@ -216,14 +227,33 @@ RUN set -e; \
 # VA-API / QSV runtime drivers. Imported and installed here, after the
 # compile, so a different VA_DRIVERS value never invalidates the FFmpeg
 # build layers above.
+#
+# Intel's full iHD build lives in Debian's non-free component, so "intel"
+# turns that component on, here only: FFmpeg above is compiled and linked
+# with main alone. The apt pin lets exactly one package come from non-free,
+# and the check after the install fails the build if anything else did.
 ARG VA_DRIVERS
 RUN set -e; \
     if [ "$(dpkg --print-architecture)" = "amd64" ] && [ "$VA_DRIVERS" != "none" ]; then \
         pkgs=""; \
-        case ",$VA_DRIVERS," in *,intel,*) pkgs="$pkgs intel-media-va-driver i965-va-driver libmfx-gen1.2";; esac; \
+        case ",$VA_DRIVERS," in *,intel,*) \
+            pkgs="$pkgs intel-media-va-driver-non-free i965-va-driver libmfx-gen1.2"; \
+            sed -i 's/^Components: main$/Components: main non-free/' /etc/apt/sources.list.d/debian.sources; \
+            grep -q '^Components: main non-free$' /etc/apt/sources.list.d/debian.sources; \
+            printf '%s\n' \
+                'Package: *' 'Pin: release c=non-free' 'Pin-Priority: -1' '' \
+                'Package: intel-media-va-driver-non-free' 'Pin: release c=non-free' 'Pin-Priority: 500' \
+                > /etc/apt/preferences.d/non-free;; \
+        esac; \
         case ",$VA_DRIVERS," in *,amd,*) pkgs="$pkgs mesa-va-drivers";; esac; \
         apt-get update && apt-get install -y --no-install-recommends $pkgs \
         && rm -rf /var/lib/apt/lists/*; \
+        nonfree="$(dpkg-query -W -f='${Section} ${Package}\n' | grep -E '^(non-free|contrib)' || true)"; \
+        echo "from non-free: ${nonfree:-nothing}"; \
+        case ",$VA_DRIVERS," in \
+            *,intel,*) [ "$nonfree" = "non-free/video intel-media-va-driver-non-free" ];; \
+            *) [ -z "$nonfree" ];; \
+        esac; \
     fi
 
 # Assemble the self-contained tree: binaries at the root, every non-glibc
@@ -280,7 +310,10 @@ RUN set -e; \
             echo "$(basename "$drv") $(dpkg -S "$drv" | cut -d: -f1)" >> /tree/DRIVERS; \
         done; \
         case ",$VA_DRIVERS," in *,intel,*) \
-            test -e /tree/lib/dri/iHD_drv_video.so; test -e /tree/lib/dri/i965_drv_video.so; test -e /tree/lib/libmfx-gen.so.1.2;; esac; \
+            test -e /tree/lib/dri/iHD_drv_video.so; test -e /tree/lib/dri/i965_drv_video.so; test -e /tree/lib/libmfx-gen.so.1.2; \
+            # Intel's full build, not Debian's cut-down one (tonemap_vaapi and
+            # the Quick Sync encoder need its kernels; no GPU here to run them).
+            grep -qx 'iHD_drv_video.so intel-media-va-driver-non-free' /tree/DRIVERS;; esac; \
         case ",$VA_DRIVERS," in *,amd,*) test -e /tree/lib/dri/radeonsi_drv_video.so;; esac; \
         for f in /tree/lib/dri/*.so /tree/lib/libmfx-gen.so.*; do \
             [ -e "$f" ] || continue; \
@@ -351,6 +384,10 @@ RUN set -e; \
         [ -n "$pkg" ] && [ -f "/usr/share/doc/$pkg/copyright" ] \
             && cp "/usr/share/doc/$pkg/copyright" "/tree/LICENSES/$pkg.copyright" || true; \
     done; \
+    # The full Intel driver's MIT notice has to travel with every copy.
+    if grep -q '^iHD_drv_video.so ' /tree/DRIVERS; then \
+        grep -q 'Permission is hereby granted' /tree/LICENSES/intel-media-va-driver-non-free.copyright; \
+    fi; \
     ls /tree/LICENSES
 
 # Scan root for vulnerability scanners (Docker Scout in Archiverr's CI).
