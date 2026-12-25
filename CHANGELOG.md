@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- New build check: `denoise_vaapi` with its `denoise` option. Archiverr runs
+  it after `tonemap_vaapi` on Intel (with the `procamp_vaapi` brightness gain
+  the picture's grain is lifted with its shadows; AW-424). v2.8.0 already
+  has the filter, so nothing in the tree changes and no release is needed
+  for this alone.
+
 ## v2.8.0 — 2026-12-25
 
 Minor: Intel's full VA driver in the amd64 tree (AW-424). Same FFmpeg source,

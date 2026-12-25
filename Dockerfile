@@ -367,6 +367,10 @@ RUN set -e; \
     /tree/ffmpeg -hide_banner -filters | grep -qE ' procamp_vaapi '; \
     /tree/ffmpeg -hide_banner -h filter=procamp_vaapi | grep -qE '^ +b +<float>'; \
     /tree/ffmpeg -hide_banner -h filter=procamp_vaapi | grep -qE '^ +c +<float>'; \
+    # denoise_vaapi: the brightness gain lifts film grain with the shadows,
+    # so Archiverr runs Intel's noise reduction after tonemap_vaapi (AW-424).
+    /tree/ffmpeg -hide_banner -filters | grep -qE ' denoise_vaapi '; \
+    /tree/ffmpeg -hide_banner -h filter=denoise_vaapi | grep -qE '^ +denoise +<int>'; \
     /tree/ffmpeg -hide_banner -h filter=hwmap | grep -q derive_device; \
     [ "$ARCH" != "amd64" ] || /tree/ffmpeg -hide_banner -decoders | grep -q hevc_qsv; \
     [ "$ARCH" != "amd64" ] || /tree/ffmpeg -hide_banner -encoders | grep -qE ' h264_qsv '; \
