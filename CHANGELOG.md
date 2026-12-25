@@ -40,6 +40,10 @@ no new Pi real-hardware figure is needed.
   HDR10 title to 1080p: `speed=3.8x` (90 fps) at 26% CPU, against 1.04x at
   83% CPU with the tone map on the CPU. Three such streams at once ran at
   1.45x each, four at 1.09x each.
+- New build check: `procamp_vaapi` with its `b` and `c` options. The N100's
+  tone-mapped picture is right in colour but darker than the CPU chain's
+  (Intel's video processor does this; Jellyfin corrects it the same way), so
+  Archiverr adds a brightness step on the GPU next to `tonemap_vaapi`.
 - Intel's own feature table lists HDR10 tone mapping from Ice Lake and Tiger Lake on (Alder Lake-N
   included) and not on Broadwell, Skylake, Apollo/Gemini Lake, the Kaby,
   Coffee and Comet Lake family or Elkhart/Jasper Lake, full build or not, so

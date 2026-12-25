@@ -361,6 +361,12 @@ RUN set -e; \
     /tree/ffmpeg -hide_banner -h filter=tonemap_vaapi | grep -qE '^ +p +<string>'; \
     /tree/ffmpeg -hide_banner -h filter=tonemap_vaapi | grep -qE '^ +t +<string>'; \
     /tree/ffmpeg -hide_banner -h filter=tonemap_vaapi | grep -qE '^ +m +<string>'; \
+    # procamp_vaapi: Intel's video processor tone-maps HDR10 darker than the
+    # CPU and NVIDIA chains, so Archiverr corrects brightness and contrast on
+    # the GPU around tonemap_vaapi (AW-424).
+    /tree/ffmpeg -hide_banner -filters | grep -qE ' procamp_vaapi '; \
+    /tree/ffmpeg -hide_banner -h filter=procamp_vaapi | grep -qE '^ +b +<float>'; \
+    /tree/ffmpeg -hide_banner -h filter=procamp_vaapi | grep -qE '^ +c +<float>'; \
     /tree/ffmpeg -hide_banner -h filter=hwmap | grep -q derive_device; \
     [ "$ARCH" != "amd64" ] || /tree/ffmpeg -hide_banner -decoders | grep -q hevc_qsv; \
     [ "$ARCH" != "amd64" ] || /tree/ffmpeg -hide_banner -encoders | grep -qE ' h264_qsv '; \
