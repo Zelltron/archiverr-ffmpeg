@@ -30,7 +30,7 @@ is the runbook.
 |---|---|---|---|
 | Raspberry Pi 5 | HEVC via `-hwaccel drm` (rpivid); H.264 software | software libx264 (no encode block) | `/dev/video19`, `/dev/media0-2`, `/dev/dri`; groups `video`, `render` |
 | Raspberry Pi 4 | HEVC via `-hwaccel drm`; H.264 software (as on every Pi — no Archiverr path uses `h264_v4l2m2m` for decode) | software libx264 (`h264_v4l2m2m` is compiled in but unused: quality poor) | same as Pi 5 |
-| Intel | VAAPI (`*_vaapi`) and QSV (`*_qsv`): the amd64 image stages the iHD (Intel's full build) and i965 VA drivers and the oneVPL GPU runtime; Archiverr sets `LIBVA_DRIVERS_PATH` / `ONEVPL_SEARCH_PATH` to the tree and probes both at startup. Frames stay on the GPU through `scale_vaapi` and `tonemap_vaapi` (HDR10) when Archiverr's boot proof of that chain passes, otherwise they are filtered on the CPU. **Runtime-verified: partly** (one N100 run on v2.7.0; the tree with the full driver is pending, see Known gaps) | `h264_vaapi`, or `h264_qsv` fed through `hwmap=derive_device=qsv` (no HEVC encoders are built) | `/dev/dri` (uncomment it in the customer compose) |
+| Intel | VAAPI (`*_vaapi`) and QSV (`*_qsv`): the amd64 image stages the iHD (Intel's full build) and i965 VA drivers and the oneVPL GPU runtime; Archiverr sets `LIBVA_DRIVERS_PATH` / `ONEVPL_SEARCH_PATH` to the tree and probes both at startup. Frames stay on the GPU through `scale_vaapi` and `tonemap_vaapi` (HDR10) when Archiverr's boot proof of that chain passes, otherwise they are filtered on the CPU. **Runtime-verified: on one chip** (an N100, Alder Lake-N, on v2.8.0: decode, scaling, HDR10 tone mapping, `h264_vaapi` and `h264_qsv`; other generations pending, see Known gaps) | `h264_vaapi`, or `h264_qsv` fed through `hwmap=derive_device=qsv` (no HEVC encoders are built) | `/dev/dri` (uncomment it in the customer compose) |
 | AMD | VAAPI via Mesa radeonsi, same filters as Intel. The published image stages the driver from v2.6.0 (`VA_DRIVERS=intel,amd`: LLVM, about 135 MB more); a local build defaults to `intel`. **Runtime-verified: pending** (no AMD host yet) | `h264_vaapi` (AMF is not built, see "Hardware not covered") | `/dev/dri` |
 | NVIDIA | nvdec / cuvid; frames stay on the GPU through `scale_cuda` and `tonemap_cuda` when Archiverr's boot proof of that chain passes, otherwise they are downloaded and filtered on the CPU. Needs the NVIDIA container runtime (`docker-compose.nvidia.yml` in Archiverr) | nvenc, H.264 only (same) | NVIDIA container runtime (driver libraries, including `libcuda` for the filters) |
 | Anything else | software | software | none |
@@ -162,18 +162,19 @@ not change the overall brightness.
 
 ## Known gaps
 
-- **Intel VAAPI/QSV: the tree with the full driver has not run on Intel
-  hardware; AMD has not run at all.** CI proves the drivers build, stage
-  and resolve and that `scale_vaapi`, `tonemap_vaapi`, `hwmap` and `hwupload`
-  exist with the options Archiverr passes, not that they decode or filter.
-  The one Intel run so far (N100, v2.7.0, 2026-12-25) is what led to the
-  full iHD build; see "Intel's full iHD build" above. Check on real
-  hardware: the boot log lines `[Player] ffmpeg VA drivers staged:` (iHD
+- **Intel VAAPI/QSV has run on one chip (N100, Alder Lake-N); AMD has not
+  run at all.** CI proves the drivers build, stage and resolve and that
+  `scale_vaapi`, `tonemap_vaapi`, `hwmap` and `hwupload` exist with the
+  options Archiverr passes, not that they decode or filter. The N100 ran
+  v2.7.0 (black tone-mapped picture, no Quick Sync, which led to the full
+  iHD build; see "Intel's full iHD build" above) and then this tree
+  (2026-12-25, figures in CHANGELOG.md v2.8.0). No older Intel chip has run
+  it, in particular none of those Intel lists without HDR10 tone mapping.
+  Check on other hardware: the boot log lines `[Player] ffmpeg VA drivers staged:` (iHD
   from `intel-media-va-driver-non-free`), `[Player] VA-API device:` and
   `[Player] Intel|AMD GPU filters:`, then play one 4K HDR10 title, look at
   the picture, and note `speed=` and CPU use, as for NVIDIA above. Tracked
   in Archiverr's AW-34 ("Verify bundled Intel VA drivers on real hardware").
-  Until then the Archiverr docs say "bundled, verification pending".
 
 - **v2.0.0 (and v1.1.0) do not build on amd64.** The first native amd64 CI run
   (https://github.com/Zelltron/archiverr-ffmpeg/actions/runs/36493019155)

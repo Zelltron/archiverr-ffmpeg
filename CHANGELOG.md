@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.8.0 — 2026-12-25
 
 Minor: Intel's full VA driver in the amd64 tree (AW-424). Same FFmpeg source,
 patches, configure flags and decode paths, and nothing changes on arm64, so
@@ -30,9 +30,17 @@ no new Pi real-hardware figure is needed.
   `intel-media-driver`.
 - About 23 MB more on amd64 (iHD grows from 18 MB to 41 MB). `DRIVERS` now
   names `intel-media-va-driver-non-free`, which Archiverr prints at boot.
-- Not run on Intel hardware as a built tree yet: the N100 result above came
-  from swapping the driver into v2.7.0 by hand. Intel's own feature table
-  lists HDR10 tone mapping from Ice Lake and Tiger Lake on (Alder Lake-N
+- Real-hardware check (Intel N100, Alder Lake-N, 2026-12-25): this tree,
+  built on that machine from commit b1f5d76 with `VA_DRIVERS=intel,amd` and
+  run under Archiverr 1.18.105. `tonemap_vaapi` on the 4K HDR10 clip that
+  came out black now gives a normal picture (measured on the output frames),
+  and Archiverr's `h264_qsv` probe passes with no change to Archiverr. Its
+  boot log: `methods: qsv, vaapi`, `best encoder: qsv`, `Intel GPU filters:
+  scaling on the GPU (h264_vaapi), HDR10 tone mapping on the GPU`. One 4K
+  HDR10 title to 1080p: `speed=3.8x` (90 fps) at 26% CPU, against 1.04x at
+  83% CPU with the tone map on the CPU. Three such streams at once ran at
+  1.45x each, four at 1.09x each.
+- Intel's own feature table lists HDR10 tone mapping from Ice Lake and Tiger Lake on (Alder Lake-N
   included) and not on Broadwell, Skylake, Apollo/Gemini Lake, the Kaby,
   Coffee and Comet Lake family or Elkhart/Jasper Lake, full build or not, so
   Archiverr still needs its own check of the tone-mapped picture (Archiverr

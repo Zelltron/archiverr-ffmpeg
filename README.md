@@ -76,10 +76,11 @@ build if any HEVC encoder appears (codec patents, AW-172).
 **Hardware status in this release.** Raspberry Pi 4/5 HEVC decode
 (`-hwaccel drm`) and NVIDIA (RTX 3080) are verified on real hardware. VAAPI
 and QSV (Intel, AMD) are compiled in and Archiverr proves each at startup.
-Intel has had one run (an N100 on v2.7.0): decode, scaling and `h264_vaapi`
-worked, and HDR10 tone mapping and the Quick Sync encoder needed Intel's
-full iHD build, which this tree now stages; the tree as built here has not
-been back on that machine yet. AMD has not been run on real hardware. On amd64
+Intel has run on one machine, an N100 (Alder Lake-N): decode, scaling, HDR10
+tone mapping and the Quick Sync encoder all work there with Intel's full iHD
+build, which this tree stages from v2.8.0 (v2.7.0, with Debian's default
+build, tone-mapped to a black picture and failed the Quick Sync probe).
+Other Intel generations and AMD have not been run on real hardware. On amd64
 the staged tree carries VA drivers in `lib/dri/` (Intel `iHD` and `i965`,
 plus Mesa's `radeonsi` with `VA_DRIVERS=intel,amd`, which the published
 image uses) and the oneVPL
