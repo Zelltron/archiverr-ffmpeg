@@ -55,7 +55,7 @@ Version string `7.1.5-Archiverr` (`ARG FFMPEG_VERSION`, source pinned by
 | libx264 | software H.264 encode (transcode, optimize) |
 | `-hwaccel drm` (V4L2 request API, `--enable-v4l2-request --enable-sand`) | Raspberry Pi 4/5 hardware HEVC decode via `rpivid`; needs `/dev/video19`, `/dev/media0-2`, `/dev/dri` |
 | h264_v4l2m2m / hevc_v4l2m2m | Pi 4 stateful V4L2 M2M codecs (auto-enabled from kernel headers); HEVC is decode only |
-| VAAPI (`--enable-vaapi`) | Intel / AMD decode, and H.264 encode, via `/dev/dri/renderD128`. amd64 images stage the Intel VA drivers (iHD for Broadwell and newer, i965 for older iGPUs) under `lib/dri/`; the published image also stages AMD's Mesa `radeonsi` driver (`VA_DRIVERS=intel,amd`, adds LLVM, about 135 MB). `scale_vaapi` and `tonemap_vaapi` keep a transcode's frames on the GPU between decode and encode (`hwmap` hands them to `h264_qsv` where only Quick Sync encodes) |
+| VAAPI (`--enable-vaapi`) | Intel / AMD decode, and H.264 encode, via `/dev/dri/renderD128`. amd64 images stage the Intel VA drivers (iHD for Broadwell and newer, in Intel's full build, and i965 for older iGPUs) under `lib/dri/`; the published image also stages AMD's Mesa `radeonsi` driver (`VA_DRIVERS=intel,amd`, adds LLVM, about 135 MB). `scale_vaapi` and `tonemap_vaapi` keep a transcode's frames on the GPU between decode and encode (`hwmap` hands them to `h264_qsv` where only Quick Sync encodes) |
 | Intel QSV (`--enable-libvpl`, amd64 only) | Intel media SDK path through oneVPL; the oneVPL GPU runtime (`libmfx-gen`) is staged in `lib/` |
 | NVIDIA nvdec / nvenc / cuvid (`--enable-ffnvcodec`) | MIT headers at build time; driver libraries loaded at runtime only when present (see below) |
 | NVIDIA `scale_cuda` / `tonemap_cuda` (`--enable-cuda-llvm`, patches 0003-0005) | resize, 10-bit to 8-bit and HDR to SDR tone mapping on the GPU, so a transcode's frames never leave it between NVDEC and NVENC. Kernels are compiled to PTX by clang at build time; no NVIDIA SDK |
@@ -75,8 +75,12 @@ build if any HEVC encoder appears (codec patents, AW-172).
 
 **Hardware status in this release.** Raspberry Pi 4/5 HEVC decode
 (`-hwaccel drm`) and NVIDIA (RTX 3080) are verified on real hardware. VAAPI
-and QSV (Intel, AMD) are compiled in and Archiverr proves each at startup,
-but they have not been run on real Intel or AMD hardware yet. On amd64
+and QSV (Intel, AMD) are compiled in and Archiverr proves each at startup.
+Intel has run on one machine, an N100 (Alder Lake-N): decode, scaling, HDR10
+tone mapping and the Quick Sync encoder all work there with Intel's full iHD
+build, which this tree stages from v2.8.0 (v2.7.0, with Debian's default
+build, tone-mapped to a black picture and failed the Quick Sync probe).
+Other Intel generations and AMD have not been run on real hardware. On amd64
 the staged tree carries VA drivers in `lib/dri/` (Intel `iHD` and `i965`,
 plus Mesa's `radeonsi` with `VA_DRIVERS=intel,amd`, which the published
 image uses) and the oneVPL
@@ -112,7 +116,8 @@ docker build -t archiverr-ffmpeg:v2.1.0 \
 ```
 
 `--build-arg VA_DRIVERS=...` selects the VA drivers staged on amd64:
-`intel` (default: iHD + i965 + oneVPL GPU runtime, about 30 MB, all MIT),
+`intel` (default: iHD in Intel's full build + i965 + oneVPL GPU runtime,
+about 50 MB, all MIT),
 `intel,amd` (adds Mesa radeonsi and its LLVM dependency, about 135 MB more)
 or `none`. arm64 builds stage no drivers whatever the value. Archiverr's
 compose files pass it through as `FFMPEG_VA_DRIVERS`.
@@ -142,6 +147,18 @@ arm64 builds on a Pi 5 take 30-40 minutes.
   notices in the headers themselves.
 - `--enable-version3` exists because OpenSSL 3 (Apache-2.0) is
   GPLv3-compatible but not GPLv2-compatible. libvpl is MIT.
+- **Intel's iHD driver** is staged from Debian's
+  `intel-media-va-driver-non-free`. The package is MIT (Expat) throughout,
+  with BSD-3-Clause for a bundled test library, so it may be redistributed
+  and sold as long as its notice travels with it
+  (`LICENSES/intel-media-va-driver-non-free.copyright`). Debian keeps it in
+  its non-free component for one reason: the driver carries video-processing
+  and encode kernels that Intel publishes only as compiled binaries, so
+  Debian cannot rebuild them. `mirror-sources.sh` collects the package's
+  source as Intel and Debian publish it, with those kernels in binary form.
+  The driver is loaded by libva at runtime on Intel hosts; FFmpeg is not
+  linked against it and is built without `--enable-nonfree`. To build a tree
+  without it, pass `VA_DRIVERS=none`.
 
 ### If you redistribute the built image
 

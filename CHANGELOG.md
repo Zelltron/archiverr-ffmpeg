@@ -1,5 +1,58 @@
 # Changelog
 
+## v2.8.0 — 2026-12-25
+
+Minor: Intel's full VA driver in the amd64 tree (AW-424). Same FFmpeg source,
+patches, configure flags and decode paths, and nothing changes on arm64, so
+no new Pi real-hardware figure is needed.
+
+- `VA_DRIVERS=intel` stages Intel's full iHD build, Debian's
+  `intel-media-va-driver-non-free`, in place of `intel-media-va-driver`. The
+  two are one source at one version (25.2.3 today); Debian's default build
+  leaves out the video-processing and encode kernels that Intel publishes
+  only as compiled binaries.
+- Why: the first run on real Intel hardware (N100, 2026-12-25, v2.7.0 under
+  Archiverr 1.18.105) played a 4K HDR10 title with sound and a black picture.
+  `tonemap_vaapi` returned black frames while ffmpeg exited 0, and Archiverr's
+  `h264_qsv` probe failed. The same ffmpeg command with the full driver
+  swapped in gave a normal picture, and the Quick Sync probe passed.
+- Licence: the whole package, kernels included, is MIT (Expat), with
+  BSD-3-Clause for a bundled test library. Its copyright file is staged as
+  `LICENSES/intel-media-va-driver-non-free.copyright`, and the build fails
+  without it. Debian files the package under non-free only because the
+  kernels come without source. FFmpeg is built and linked as before, with no
+  `--enable-nonfree`.
+- Debian's non-free component is turned on in the driver step only, after
+  FFmpeg is compiled. An apt pin lets that one package through, and the build
+  fails if any other package from non-free or contrib is installed, or if the
+  staged iHD is not the full build.
+- `mirror-sources.sh` collects `intel-media-driver-non-free` in place of
+  `intel-media-driver`.
+- About 23 MB more on amd64 (iHD grows from 18 MB to 41 MB). `DRIVERS` now
+  names `intel-media-va-driver-non-free`, which Archiverr prints at boot.
+- Real-hardware check (Intel N100, Alder Lake-N, 2026-12-25): this tree,
+  built on that machine from commit b1f5d76 with `VA_DRIVERS=intel,amd` and
+  run under Archiverr 1.18.105. `tonemap_vaapi` on the 4K HDR10 clip that
+  came out black now gives a normal picture (measured on the output frames),
+  and Archiverr's `h264_qsv` probe passes with no change to Archiverr. Its
+  boot log: `methods: qsv, vaapi`, `best encoder: qsv`, `Intel GPU filters:
+  scaling on the GPU (h264_vaapi), HDR10 tone mapping on the GPU`. One 4K
+  HDR10 title to 1080p: `speed=3.8x` (90 fps) at 26% CPU, against 1.04x at
+  83% CPU with the tone map on the CPU. Three such streams at once ran at
+  1.45x each, four at 1.09x each.
+- New build check: `procamp_vaapi` with its `b` and `c` options. The N100's
+  tone-mapped picture is right in colour but darker than the CPU chain's
+  (Intel's video processor does this; Jellyfin corrects it the same way), so
+  Archiverr adds a brightness step on the GPU next to `tonemap_vaapi`.
+- Intel's own feature table lists HDR10 tone mapping from Ice Lake and Tiger Lake on (Alder Lake-N
+  included) and not on Broadwell, Skylake, Apollo/Gemini Lake, the Kaby,
+  Coffee and Comet Lake family or Elkhart/Jasper Lake, full build or not, so
+  Archiverr still needs its own check of the tone-mapped picture (Archiverr
+  PR 845).
+- Archiverr's `docker-compose.yml`, `docker-compose.customer.yml` and
+  `docker-compose.truenas.yml` need the new tag once it is released, and
+  THIRD_PARTY_NOTICES section D needs the new package name.
+
 ## v2.7.0 — 2026-11-24
 
 Minor: one new patch, same FFmpeg source, configure

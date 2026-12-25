@@ -31,7 +31,9 @@ echo "==> Debian source packages for bundled libraries"
 # Run inside the same image the build uses so versions match exactly.
 docker run --rm -v "$OUT":/out -w /out debian:trixie-slim sh -c '
   set -e
-  sed -i "s/^Types: deb$/Types: deb deb-src/" /etc/apt/sources.list.d/debian.sources
+  # non-free: only for intel-media-driver-non-free, the full Intel VA driver
+  # the amd64 tree stages (MIT; its kernels exist only as compiled binaries).
+  sed -i "s/^Types: deb$/Types: deb deb-src/; s/^Components: main$/Components: main non-free/" /etc/apt/sources.list.d/debian.sources
   apt-get update -qq
   apt-get install -y -qq --no-install-recommends dpkg-dev ca-certificates >/dev/null
   # GPL (mandatory) + the rest of the bundled runtime libs (completeness).
@@ -41,7 +43,7 @@ docker run --rm -v "$OUT":/out -w /out debian:trixie-slim sh -c '
              glib2.0 graphite2 libpng1.6 brotli expat libunibreak numactl \
              openssl zlib bzip2 pcre2 libzstd zvbi ocl-icd \
              libdrm systemd libva libvpl libcap2 gcc-14 \
-             intel-media-driver intel-gmmlib intel-vaapi-driver onevpl-intel-gpu mesa llvm-toolchain-19 \
+             intel-media-driver-non-free intel-gmmlib intel-vaapi-driver onevpl-intel-gpu mesa llvm-toolchain-19 \
              elfutils lm-sensors libedit libbsd libmd; do
     apt-get source --download-only "$src" 2>/dev/null || echo "WARN: no source for $src"
   done
