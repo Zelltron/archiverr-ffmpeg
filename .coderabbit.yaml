@@ -1,0 +1,168 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+#
+# CodeRabbit reviews a pull request when the `coderabbit` label is added to it while it is not a draft, or
+# when someone comments `@coderabbitai review`. A label added to a draft starts nothing, also not once the
+# draft is marked ready. It comments and never blocks a merge.
+#
+# Why a label: a review costs $1 per 25 files (at most $5) and the personal plan has $50 a month for all of
+# Archiverr's repos together. The same settings, apart from the paths, are in Zelltron/Archiverr (pull request 891).
+
+language: en-US
+tone_instructions: "Plain and short. Say what breaks, for whom, and how to reproduce it. No praise, no jokes."
+early_access: false
+
+reviews:
+  # Inline comments for critical and major findings only.
+  profile: quiet
+
+  auto_review:
+    enabled: false # adding the label below starts a review
+    labels: ["coderabbit"]
+    drafts: false
+    auto_incremental_review: false # a later push is not reviewed (and paid for) by itself
+
+  # Never approve, never request changes.
+  auto_approvals:
+    enabled: false
+  fail_commit_status: false
+
+  # Leave the pull request's own text, labels and reviewers alone.
+  high_level_summary: false
+  auto_apply_labels: false
+  auto_assign_reviewers: false
+  suggested_labels: false
+  suggested_reviewers: false
+
+  # Only the findings: no diagrams, effort scores, related links or notes about skipped reviews.
+  review_status: false
+  changed_files_summary: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  assess_linked_issues: false
+  related_issues: false
+  related_prs: false
+  in_progress_fortune: false
+  poem: false
+  enable_prompt_for_ai_agents: false
+  slop_detection:
+    enabled: false
+
+  # Everything here writes code: commits, or pull requests of its own.
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    simplify:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+
+  pre_merge_checks:
+    title:
+      mode: "off"
+    description:
+      mode: "off"
+    issue_assessment:
+      mode: "off"
+
+  # Exclusions only: one pattern without "!" would turn this list into an allowlist. Patches 0003 to 0005 are
+  # jellyfin-ffmpeg's code, carried unchanged. A pull request with nothing left costs nothing.
+  path_filters:
+    - "!CHANGELOG.md"
+    - "!patches/0003-*"
+    - "!patches/0004-*"
+    - "!patches/0005-*"
+    - "!test/**/*.hevc"
+
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        Report only what can go wrong for a user or an attacker: bugs, crashes, data loss, races, leaks, broken
+        behaviour for servers in the field, and security holes. Name the input or the sequence that triggers it, and
+        check that a real caller can reach it.
+        Do not comment on style, naming, formatting, comments, file length, missing tests or docs, or possible
+        refactors.
+        This repo builds the one ffmpeg every Archiverr server runs. Files and streams from anywhere are fed to it,
+        so memory safety in the patches matters as much as a correct picture.
+    - path: "sidecar/patches/**"
+      instructions: |
+        These are patches to FFmpeg, applied with `patch -p1`. Review the added C code only, not FFmpeg's own: reads
+        and writes outside a buffer, sizes and metadata taken from the file without a check, leaks on error paths,
+        threads, and odd picture sizes or pixel formats.
+    - path: "{sidecar/Dockerfile,sidecar/*.sh,sidecar/workflows/**}"
+      instructions: |
+        This image is public and runs on customers' servers. Look for downloads without a pinned commit or checksum,
+        a build that passes although a decoder or driver is missing, commands in stage.sh that could delete a
+        customer's files or leave a half-copied tree behind, untrusted values in a workflow's `run:` script, and
+        workflow permissions wider than needed.
+
+  # Linters that only give style advice, or repeat what the author runs. Secret, dependency, workflow and
+  # shell scanners stay on.
+  tools:
+    eslint:
+      enabled: false
+    biome:
+      enabled: false
+    oxc:
+      enabled: false
+    reactDoctor:
+      enabled: false
+    stylelint:
+      enabled: false
+    htmlhint:
+      enabled: false
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+    yamllint:
+      enabled: false
+    dotenvLint:
+      enabled: false
+    hadolint:
+      enabled: false
+    checkov:
+      enabled: false
+    sqlfluff:
+      enabled: false
+    squawk: # PostgreSQL; this is SQLite
+      enabled: false
+    ruff:
+      enabled: false
+    flake8:
+      enabled: false
+    pylint:
+      enabled: false
+    phpcs:
+      enabled: false
+    phpmd:
+      enabled: false
+    github-checks: # CI reports its own failures
+      enabled: false
+
+# Verify runs the app in CodeRabbit's cloud and spends the same credit.
+verify:
+  auto_verify:
+    enabled: false
+
+chat:
+  art: false
+  auto_reply: false # answers only when mentioned
+  integrations:
+    jira:
+      usage: disabled
+
+knowledge_base:
+  # CLAUDE.md and .claude/rules/review.md are read by default.
+  automatic_linking_mode: disabled
+
+issue_enrichment:
+  auto_enrich:
+    enabled: false
+  planning:
+    enabled: false
+    auto_planning:
+      enabled: false
