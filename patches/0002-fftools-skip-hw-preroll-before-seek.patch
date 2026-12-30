@@ -29,17 +29,19 @@ diff --git a/fftools/ffmpeg_dec.c b/fftools/ffmpeg_dec.c
  
      // pts/estimated duration of the last decoded frame
      // * in decoder timebase for video,
-@@ -394,6 +398,24 @@
+@@ -394,6 +398,26 @@
      }
  #endif
  
 +    // Archiverr: a hardware frame the accurate-seek trim would discard is
-+    // dropped here, before the (expensive) download to system memory.
++    // dropped here, before the (expensive) download to system memory. The
++    // start is rounded to the frame's time base as trim's config_input() does,
++    // so that a frame trim would keep is never dropped.
 +    if (!no_cvt_hw && frame->format == dp->hwaccel_pix_fmt &&
 +        dp->skip_hw_frames_before_us != AV_NOPTS_VALUE &&
 +        frame->best_effort_timestamp != AV_NOPTS_VALUE &&
-+        av_rescale_q(frame->best_effort_timestamp, frame->time_base, AV_TIME_BASE_Q) <
-+            dp->skip_hw_frames_before_us) {
++        frame->best_effort_timestamp <
++            av_rescale_q(dp->skip_hw_frames_before_us, AV_TIME_BASE_Q, frame->time_base)) {
 +        dp->skipped_hw_frames++;
 +        av_frame_unref(frame);
 +        *outputs_mask = 0;
@@ -54,7 +56,7 @@ diff --git a/fftools/ffmpeg_dec.c b/fftools/ffmpeg_dec.c
      if (!no_cvt_hw && frame->format == dp->hwaccel_pix_fmt) {
          int err = hwaccel_retrieve_data(dp->dec_ctx, frame);
          if (err < 0)
-@@ -848,6 +870,7 @@
+@@ -848,6 +872,7 @@
          return AVERROR_BUG;
  
      memset(&o, 0, sizeof(o));
@@ -62,7 +64,7 @@ diff --git a/fftools/ffmpeg_dec.c b/fftools/ffmpeg_dec.c
  
      o.par       = fd->par_enc;
      o.time_base = pkt->time_base;
-@@ -1539,6 +1562,7 @@
+@@ -1539,6 +1564,7 @@
      dp->hwaccel_id              = o->hwaccel_id;
      dp->hwaccel_device_type     = o->hwaccel_device_type;
      dp->hwaccel_output_format   = o->hwaccel_output_format;

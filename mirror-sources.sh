@@ -8,14 +8,15 @@
 # copyleft library whose binary we redistribute in lib/. Permissive
 # libraries are mirrored too for completeness.
 #
-# Usage: ./mirror-sources.sh [FFMPEG_REF] [NVCODEC_TAG]
+# Usage: ./mirror-sources.sh [FFMPEG_REF] [NVCODEC_REF]
 #   defaults: the ARG values in Dockerfile
 # Output: ./sources/
 set -eu
 
 FFMPEG_REPO="jc-kynesim/rpi-ffmpeg"
 FFMPEG_REF="${1:-$(sed -n 's/^ARG FFMPEG_REF=//p' Dockerfile | head -1)}"
-NVCODEC_TAG="${2:-$(sed -n 's/^ARG NVCODEC_TAG=//p' Dockerfile | head -1)}"
+NVCODEC_TAG="$(sed -n 's/^ARG NVCODEC_TAG=//p' Dockerfile | head -1)"
+NVCODEC_REF="${2:-$(sed -n 's/^ARG NVCODEC_REF=//p' Dockerfile | head -1)}"
 OUT="$(pwd)/sources"
 mkdir -p "$OUT"
 
@@ -23,12 +24,15 @@ echo "==> ${FFMPEG_REPO} @ ${FFMPEG_REF}"
 curl -fsSL "https://github.com/${FFMPEG_REPO}/archive/${FFMPEG_REF}.tar.gz" \
      -o "$OUT/rpi-ffmpeg-${FFMPEG_REF}.tar.gz"
 
-echo "==> nv-codec-headers ${NVCODEC_TAG}"
-curl -fsSL "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/${NVCODEC_TAG}.tar.gz" \
+# By the commit the image builds: a tag can be moved. The name keeps the tag.
+echo "==> nv-codec-headers ${NVCODEC_TAG} @ ${NVCODEC_REF}"
+curl -fsSL "https://github.com/FFmpeg/nv-codec-headers/archive/${NVCODEC_REF}.tar.gz" \
      -o "$OUT/nv-codec-headers-${NVCODEC_TAG}.tar.gz"
 
 echo "==> Debian source packages for bundled libraries"
-# Run inside the same image the build uses so versions match exactly.
+# Inside the image the build starts from. Debian serves its newest versions, to
+# the build as well as here: publish.yml compares the two before it tags the
+# image (check-source-versions.sh).
 docker run --rm -v "$OUT":/out -w /out debian:trixie-slim sh -c '
   set -e
   missing=""

@@ -34,7 +34,7 @@ diff --git a/libavfilter/allfilters.c b/libavfilter/allfilters.c
 diff --git a/libavfilter/vf_dovi_reshape.c b/libavfilter/vf_dovi_reshape.c
 --- /dev/null
 +++ b/libavfilter/vf_dovi_reshape.c
-@@ -0,0 +1,276 @@
+@@ -0,0 +1,283 @@
 +/*
 + * Copyright (c) 2026 Zellio LLC
 + *
@@ -119,7 +119,8 @@ diff --git a/libavfilter/vf_dovi_reshape.c b/libavfilter/vf_dovi_reshape.c
 +
 +static uint16_t to_sample(float s, float lo, float hi)
 +{
-+    return (uint16_t)lrintf(av_clipf(s, lo, hi) * BL_MAX);
++    /* pivots add up in the parser, so a damaged RPU can put lo and hi above 1 */
++    return (uint16_t)lrintf(av_clipf(av_clipf(s, lo, hi), 0.0f, 1.0f) * BL_MAX);
 +}
 +
 +static void build_curve(ReshapeCurve *dst, const AVDOVIReshapingCurve *src, int log2_denom)
@@ -244,6 +245,7 @@ diff --git a/libavfilter/vf_dovi_reshape.c b/libavfilter/vf_dovi_reshape.c
 +    const AVDOVIDataMapping *mapping;
 +    ThreadData td;
 +    AVFrame *out;
++    int ret;
 +
 +    if (!sd) {
 +        if (!s->warned_missing) {
@@ -280,7 +282,12 @@ diff --git a/libavfilter/vf_dovi_reshape.c b/libavfilter/vf_dovi_reshape.c
 +        av_frame_free(&in);
 +        return AVERROR(ENOMEM);
 +    }
-+    av_frame_copy_props(out, in);
++    ret = av_frame_copy_props(out, in);
++    if (ret < 0) {
++        av_frame_free(&out);
++        av_frame_free(&in);
++        return ret;
++    }
 +    /* The mapping is applied: nothing downstream may apply it again. */
 +    av_frame_remove_side_data(out, AV_FRAME_DATA_DOVI_METADATA);
 +    av_frame_remove_side_data(out, AV_FRAME_DATA_DOVI_RPU_BUFFER);

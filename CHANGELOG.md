@@ -16,6 +16,15 @@ Needs a release to reach installs (AW-473):
 - `publish.yml` pushes only when the release carries every source archive
   (`check-sources.sh`), not when any file is attached, and `mirror-sources.sh`
   fails when a source package cannot be fetched.
+- `dovi_reshape`: a damaged Dolby Vision RPU can no longer give samples above
+  10 bits, and a frame whose properties cannot be copied is an error, not a
+  frame without them (AW-482).
+- A hardware seek drops a pre-roll frame only when the trim filter would: the
+  start is rounded to the frame's time base as trim does. A frame less than
+  half a tick before the asked start was lost (AW-482).
+- `publish.yml` compares the version of every bundled library with the attached
+  source (`check-source-versions.sh`) before it tags the image, and
+  `mirror-sources.sh` fetches nv-codec-headers by the pinned commit (AW-482).
 
 - New build check: `denoise_vaapi` with its `denoise` option. Archiverr runs
   it after `tonemap_vaapi` on Intel (with the `procamp_vaapi` brightness gain
