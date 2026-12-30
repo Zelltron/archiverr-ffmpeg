@@ -31,6 +31,7 @@ echo "==> Debian source packages for bundled libraries"
 # Run inside the same image the build uses so versions match exactly.
 docker run --rm -v "$OUT":/out -w /out debian:trixie-slim sh -c '
   set -e
+  missing=""
   # non-free: only for intel-media-driver-non-free, the full Intel VA driver
   # the amd64 tree stages (MIT; its kernels exist only as compiled binaries).
   sed -i "s/^Types: deb$/Types: deb deb-src/; s/^Components: main$/Components: main non-free/" /etc/apt/sources.list.d/debian.sources
@@ -45,8 +46,9 @@ docker run --rm -v "$OUT":/out -w /out debian:trixie-slim sh -c '
              libdrm systemd libva libvpl libcap2 gcc-14 \
              intel-media-driver-non-free intel-gmmlib intel-vaapi-driver onevpl-intel-gpu mesa llvm-toolchain-19 \
              elfutils lm-sensors libedit libbsd libmd; do
-    apt-get source --download-only "$src" 2>/dev/null || echo "WARN: no source for $src"
+    apt-get source --download-only "$src" 2>/dev/null || { echo "no source for $src"; missing="$missing $src"; }
   done
+  [ -z "$missing" ] || { echo "MISSING, the release is not complete:$missing"; exit 1; }
 '
 ls -la "$OUT"
 echo "Attach the contents of ./sources/ to the GitHub release."

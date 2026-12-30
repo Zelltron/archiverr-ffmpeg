@@ -6,7 +6,7 @@ name: publish
 # The image is GPL; it is published only for a GitHub release that already
 # carries the corresponding source (`./mirror-sources.sh` output attached, see
 # MAINTENANCE.md "Release checklist"). The release is the trigger, and the job
-# refuses to push if the release has no assets.
+# refuses to push while any of that source is missing (check-sources.sh).
 #
 # amd64 ships VA_DRIVERS=intel,amd, so Intel and AMD GPUs both work from the
 # published image (about 135 MB more than intel alone, for Mesa and LLVM).
@@ -32,14 +32,22 @@ jobs:
   check-sources:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: workflow
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          path: release
       - name: Release carries the corresponding source
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           case "$TAG" in v[0-9]*) ;; *) echo "not a release tag: $TAG"; exit 1;; esac
-          n=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')
-          echo "$TAG has $n release assets"
-          test "$n" -gt 0 || { echo "attach ./mirror-sources.sh output to the release first"; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[] | select(.state == "uploaded" and .size > 0) | .name' > names.txt
+          echo "$TAG has $(wc -l < names.txt) release assets"
+          sh workflow/check-sources.sh release < names.txt
 
   build:
     needs: check-sources
