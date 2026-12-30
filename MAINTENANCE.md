@@ -246,7 +246,10 @@ media-archivist.
 6. Commit, tag `vX.Y.Z`, push, then `./mirror-sources.sh` and attach
    `sources/` to the GitHub release. Publishing the release runs
    `publish.yml`, which pushes `ghcr.io/zelltron/archiverr-ffmpeg:vX.Y.Z`
-   (amd64 + arm64) and fails while a source is missing (`check-sources.sh`). For a release
+   (amd64 + arm64) and fails while a source is missing (`check-sources.sh`) or
+   is of another version than the library in the image
+   (`check-source-versions.sh`): Debian updated it in between, so run
+   `./mirror-sources.sh` again, replace the attached files and publish again. For a release
    published before the workflow existed, run it by hand (Actions > publish >
    Run workflow, tag `vX.Y.Z`).
 7. Bump the tag in media-archivist `docker-compose.yml` and

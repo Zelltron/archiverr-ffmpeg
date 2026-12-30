@@ -37,6 +37,13 @@ jobs:
           for _ in $(seq 60); do docker exec again test -e /shared/.ready && break; sleep 1; done
           docker exec again sh -c 'test -e /shared/.ready && cmp /tree/ffmpeg /shared/ffmpeg && cmp /tree/VERSION /shared/VERSION'
           docker rm -f again && docker volume rm staged
+      # Every library in the image needs its source at the release.
+      - name: mirror-sources.sh lists the source of every bundled library
+        run: |
+          sh test/check-source-versions.test.sh
+          docker run --rm archiverr-ffmpeg:ci cat /sbom/var/lib/dpkg/status > status
+          sh check-source-versions.sh listed status
+          rm status
       - name: Show VERSION, DRIVERS and staged driver files
         run: |
           docker run --rm archiverr-ffmpeg:ci cat /tree/VERSION /tree/DRIVERS

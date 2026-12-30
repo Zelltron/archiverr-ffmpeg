@@ -83,6 +83,20 @@ jobs:
             GIT_COMMIT=${{ env.TAG }}
             VA_DRIVERS=intel,amd
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+      # Debian can update a library between ./mirror-sources.sh and this build.
+      # Before any tag points at the image, so nobody pulls it when this fails.
+      - uses: actions/checkout@v4
+        with:
+          path: workflow
+      - name: Attached sources are the versions in the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          docker run --rm "$IMAGE@$DIGEST" cat /sbom/var/lib/dpkg/status > status
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[] | select(.state == "uploaded" and .size > 0) | .name' > names.txt
+          sh workflow/check-source-versions.sh attached status < names.txt
       - name: Export digest
         run: |
           mkdir -p /tmp/digests
