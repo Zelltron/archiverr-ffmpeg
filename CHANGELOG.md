@@ -25,6 +25,11 @@ Needs a release to reach installs (AW-473):
 - `publish.yml` compares the version of every bundled library with the attached
   source (`check-source-versions.sh`) before it tags the image, and
   `mirror-sources.sh` fetches nv-codec-headers by the pinned commit (AW-482).
+- `build.yml` checks that `mirror-sources.sh` lists every bundled library. It
+  found eleven missing, which the Intel and AMD drivers brought in:
+  libpciaccess, libx11, libxau, libxcb, libxdmcp, libxshmfence, libffi,
+  libxml2, ncurses, xz-utils and z3. All have permissive licences that ask for
+  no source, so earlier releases lack nothing they owe (AW-482).
 
 - New build check: `denoise_vaapi` with its `denoise` option. Archiverr runs
   it after `tonemap_vaapi` on Intel (with the `procamp_vaapi` brightness gain
