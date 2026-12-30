@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+Needs a release to reach installs (AW-473):
+
+- `stage.sh`: a start that is cut off while it copies (power cut, full disk) is
+  done again at the next one. Until now every later start refused the
+  half-copied directory, and Archiverr waited for it until somebody removed the
+  volume by hand.
+- `stage.sh` replaces its own files only and never empties the directory. A
+  folder mounted by mistake was emptied when it held a file named `VERSION` or
+  only hidden files; now the container refuses it, and hidden files stay.
+- The directory has one more file, `.archiverr-ffmpeg`, which says that it is
+  ours. A volume staged by an older release is taken over as it is.
+- `publish.yml` pushes only when the release carries every source archive
+  (`check-sources.sh`), not when any file is attached, and `mirror-sources.sh`
+  fails when a source package cannot be fetched.
+
 - New build check: `denoise_vaapi` with its `denoise` option. Archiverr runs
   it after `tonemap_vaapi` on Intel (with the `procamp_vaapi` brightness gain
   the picture's grain is lifted with its shadows; AW-424). v2.8.0 already

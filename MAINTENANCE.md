@@ -218,11 +218,14 @@ and `Dockerfile.prod` as well as any third-party image that mounts the tree.
 
 ## Staging contract (consumed by Archiverr)
 
-`stage.sh` wipes `/shared` and copies: `ffmpeg`, `ffprobe` (RPATH `$ORIGIN/lib`),
-`lib/`, `LICENSES/`, `VERSION`, then `.ready` last. It refuses to wipe (exit 1,
-healthcheck fails) when `/shared` is non-empty but holds neither `VERSION` nor
-`.ready`, i.e. when a bind mount points at a directory that is not a previous
-tree; always give the sidecar a dedicated directory or a named volume. Archiverr mounts that
+`stage.sh` replaces its own files in `/shared` at every start: `ffmpeg`, `ffprobe`
+(RPATH `$ORIGIN/lib`), `lib/`, `LICENSES/`, `VERSION`, `DRIVERS`, then `.ready`
+last. Nothing else in the directory is touched. It writes `.archiverr-ffmpeg`
+before it copies, so a start cut off halfway (power cut, full disk) is known as
+ours and done again. It refuses (exit 1, healthcheck fails, nothing changed) when
+the directory holds somebody else's files, i.e. when a bind mount points at the
+wrong directory; always give the sidecar a dedicated directory or a named volume.
+`test/stage.test.sh` holds the cases, and CI runs it in the image. Archiverr mounts that
 directory read-only at `/opt/archiverr-ffmpeg`, waits for `.ready` through the
 compose healthcheck, and logs `VERSION` at startup. Do not rename these files
 without changing `server/routes/player/constants.ts` and `hardware.ts` in
@@ -243,7 +246,7 @@ media-archivist.
 6. Commit, tag `vX.Y.Z`, push, then `./mirror-sources.sh` and attach
    `sources/` to the GitHub release. Publishing the release runs
    `publish.yml`, which pushes `ghcr.io/zelltron/archiverr-ffmpeg:vX.Y.Z`
-   (amd64 + arm64) and fails if the release has no assets. For a release
+   (amd64 + arm64) and fails while a source is missing (`check-sources.sh`). For a release
    published before the workflow existed, run it by hand (Actions > publish >
    Run workflow, tag `vX.Y.Z`).
 7. Bump the tag in media-archivist `docker-compose.yml` and
